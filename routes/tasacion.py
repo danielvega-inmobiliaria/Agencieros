@@ -25,7 +25,7 @@ bp = Blueprint("tasacion", __name__, url_prefix="/tasacion")
 # suyo en Admin (`agencia_config.margen_objetivo_pct`) y además se puede
 # pisar por toma puntual, evaluando ese negocio en particular (ver
 # `_margen_objetivo_para` en routes/tomas.py).
-MARGEN_OBJETIVO_DEFAULT = 0.15
+MARGEN_OBJETIVO_DEFAULT = 0.10  # 28/11/2026: bajado de 15% a 10% (pedido de Daniel tras comparar con Pulso Autos)
 
 
 @bp.route("/", methods=["GET", "POST"])

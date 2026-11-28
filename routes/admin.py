@@ -75,7 +75,7 @@ def index():
         # pedido de Daniel): se carga en Admin como porcentaje (ej. 15
         # para 15%) y se guarda como fracción (0.15) -- mismo formato que
         # ya usaba el MARGEN_OBJETIVO hardcodeado. Vacío = sigue el
-        # default de siempre (15%, ver MARGEN_OBJETIVO_DEFAULT en
+        # default (10% desde 28/11/2026, antes 15%; ver MARGEN_OBJETIVO_DEFAULT en
         # routes/tasacion.py); no bloquea el guardado si no es un número.
         margen_objetivo_form = request.form.get("margen_objetivo_pct", "").strip()
         margen_objetivo_pct = None
@@ -83,7 +83,7 @@ def index():
             try:
                 margen_num = float(margen_objetivo_form)
             except ValueError:
-                flash("El % de ganancia esperada tiene que ser un número (ej: 15).", "error")
+                flash("El % de ganancia esperada tiene que ser un número (ej: 10).", "error")
                 return redirect(url_for("admin.index"))
             # Mismo rango que valida la Tasación (0-90%, 23/09/2026): evita
             # que un 1500 tipeado por error quede como default de la agencia.
@@ -149,7 +149,7 @@ def index():
 
     config = obtener_config_agencia(agencia_id)
     # Se muestra como porcentaje (15) aunque se guarde como fracción (0.15)
-    # -- MARGEN_OBJETIVO_DEFAULT es el 15% de siempre, para cuando la
+    # -- MARGEN_OBJETIVO_DEFAULT es el 10% (antes 15%), para cuando la
     # agencia todavía no cargó nada acá.
     from routes.tasacion import MARGEN_OBJETIVO_DEFAULT
     margen_pct_actual = round(
