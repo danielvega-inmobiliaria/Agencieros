@@ -474,7 +474,7 @@ def subir_fotos(vehiculo_id):
     archivos = [a for a in request.files.getlist("fotos") if a and a.filename]
     if not archivos:
         flash("Elegí al menos una foto para subir.", "error")
-        return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id))
+        return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id, _anchor="fotos"))
 
     orden_actual = query(
         "SELECT COALESCE(MAX(orden), -1) o FROM vehiculo_fotos WHERE vehiculo_id = ?", (vehiculo_id,), one=True
@@ -505,7 +505,7 @@ def subir_fotos(vehiculo_id):
         flash(mensaje, "success")
     else:
         flash("Ninguna foto se pudo subir (formato no soportado — usá JPG, PNG, WEBP o GIF).", "error")
-    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id))
+    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id, _anchor="fotos"))
 
 
 @bp.route("/<int:vehiculo_id>/fotos/<int:foto_id>/eliminar", methods=["POST"])
@@ -533,7 +533,56 @@ def eliminar_foto(vehiculo_id, foto_id):
         except OSError:
             pass
         flash("Foto eliminada.", "success")
-    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id))
+    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id, _anchor="fotos"))
+
+
+def _fotos_ordenadas(vehiculo_id):
+    return [r["id"] for r in query("SELECT id FROM vehiculo_fotos WHERE vehiculo_id = ? ORDER BY orden, id", (vehiculo_id,))]
+
+
+def _guardar_orden_fotos(ids):
+    for i, fid in enumerate(ids):
+        execute("UPDATE vehiculo_fotos SET orden = ? WHERE id = ?", (i, fid))
+
+
+@bp.route("/<int:vehiculo_id>/fotos/<int:foto_id>/portada", methods=["POST"])
+def foto_portada(vehiculo_id, foto_id):
+    """Marca la foto como portada (01/12/2026): pasa a ser la primera; es la que
+    usan el listado de Stock, la web de la agencia y Compartir."""
+    v = query("SELECT id FROM vehiculos WHERE id = ? AND agencia_id = ?", (vehiculo_id, session["agencia_id"]), one=True)
+    ids = _fotos_ordenadas(vehiculo_id) if v else []
+    if foto_id in ids:
+        ids.remove(foto_id)
+        _guardar_orden_fotos([foto_id] + ids)
+        flash("Portada actualizada.", "success")
+    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id, _anchor="fotos"))
+
+
+@bp.route("/<int:vehiculo_id>/fotos/orden", methods=["POST"])
+def foto_orden(vehiculo_id):
+    """Guarda el orden de las fotos (lista de ids separados por coma, en el orden
+    deseado). Lo usa el arrastrar y soltar; ignora ids que no son del vehículo."""
+    v = query("SELECT id FROM vehiculos WHERE id = ? AND agencia_id = ?", (vehiculo_id, session["agencia_id"]), one=True)
+    if not v:
+        return {"ok": False}, 404
+    actuales = _fotos_ordenadas(vehiculo_id)
+    pedidos = [int(x) for x in (request.form.get("ids") or "").split(",") if x.strip().isdigit()]
+    pedidos = [x for x in pedidos if x in actuales]
+    _guardar_orden_fotos(pedidos + [x for x in actuales if x not in pedidos])
+    return {"ok": True}
+
+
+@bp.route("/<int:vehiculo_id>/fotos/<int:foto_id>/mover", methods=["POST"])
+def foto_mover(vehiculo_id, foto_id):
+    v = query("SELECT id FROM vehiculos WHERE id = ? AND agencia_id = ?", (vehiculo_id, session["agencia_id"]), one=True)
+    ids = _fotos_ordenadas(vehiculo_id) if v else []
+    if foto_id in ids:
+        i = ids.index(foto_id)
+        j = i - 1 if request.form.get("dir") == "izq" else i + 1
+        if 0 <= j < len(ids):
+            ids[i], ids[j] = ids[j], ids[i]
+            _guardar_orden_fotos(ids)
+    return redirect(url_for("stock.detalle", vehiculo_id=vehiculo_id, _anchor="fotos"))
 
 
 @bp.route("/<int:vehiculo_id>/editar", methods=["GET", "POST"])

@@ -411,26 +411,65 @@
 {% endif %}
 
 {% if not solo_venta %}
-<div class="panel">
+<div class="panel" id="fotos">
   <h2>Fotos del vehículo</h2>
   {% if fotos %}
-  <div class="foto-gallery">
+  <p style="color:var(--text-dim); font-size:12px; margin:0 0 8px;">La primera es la portada. Tocá ★ para elegir otra, ◀ ▶ para cambiar el orden{% if fotos|length > 1 %} o arrastrá las fotos en la compu{% endif %}.</p>
+  <div class="foto-gallery" id="foto-gallery" data-orden-url="{{ url_for('stock.foto_orden', vehiculo_id=vehiculo.id) }}">
     {% for foto in fotos %}
-    <div class="foto-item">
-      <img src="{{ foto.url }}" alt="Foto de {{ vehiculo.marca }} {{ vehiculo.modelo }}">
+    <div class="foto-item" draggable="true" data-id="{{ foto.id }}">
+      <img src="{{ foto.url }}" alt="Foto de {{ vehiculo.marca }} {{ vehiculo.modelo }}" draggable="false">
+      {% if loop.first %}<span class="foto-portada-tag">Portada</span>{% endif %}
       <form method="post" action="{{ url_for('stock.eliminar_foto', vehiculo_id=vehiculo.id, foto_id=foto.id) }}">
         <button type="submit" class="btn-eliminar-foto" title="Eliminar foto">✕</button>
       </form>
+      <div class="foto-acciones">
+        <form method="post" action="{{ url_for('stock.foto_mover', vehiculo_id=vehiculo.id, foto_id=foto.id) }}"><input type="hidden" name="dir" value="izq"><button type="submit" title="Mover antes" {% if loop.first %}disabled{% endif %}>◀</button></form>
+        <form method="post" action="{{ url_for('stock.foto_portada', vehiculo_id=vehiculo.id, foto_id=foto.id) }}"><button type="submit" title="Marcar como portada" {% if loop.first %}disabled class="activa"{% endif %}>★</button></form>
+        <form method="post" action="{{ url_for('stock.foto_mover', vehiculo_id=vehiculo.id, foto_id=foto.id) }}"><input type="hidden" name="dir" value="der"><button type="submit" title="Mover después" {% if loop.last %}disabled{% endif %}>▶</button></form>
+      </div>
     </div>
     {% endfor %}
   </div>
   {% else %}
   <p style="color:var(--text-dim); font-size:13px;">Todavía no hay fotos cargadas.</p>
   {% endif %}
-  <form method="post" action="{{ url_for('stock.subir_fotos', vehiculo_id=vehiculo.id) }}" enctype="multipart/form-data" class="foto-upload-form">
-    <input type="file" name="fotos" accept="image/*" multiple required>
-    <button type="submit" class="btn btn-primary btn-sm">Subir fotos</button>
+  <form method="post" action="{{ url_for('stock.subir_fotos', vehiculo_id=vehiculo.id) }}" enctype="multipart/form-data" class="foto-upload-form" id="foto-upload-form">
+    <input type="file" name="fotos" id="foto-input" accept="image/*" multiple required>
+    <span id="foto-contador" style="font-size:12px; color:var(--text-dim);"></span>
+    <button type="submit" class="btn btn-primary btn-sm" id="foto-subir">Subir fotos</button>
   </form>
+  <script>
+  (function () {
+    var inp = document.getElementById('foto-input'), cont = document.getElementById('foto-contador');
+    var form = document.getElementById('foto-upload-form'), btn = document.getElementById('foto-subir');
+    inp.addEventListener('change', function () {
+      cont.textContent = inp.files.length ? inp.files.length + (inp.files.length === 1 ? ' foto elegida' : ' fotos elegidas') : '';
+    });
+    form.addEventListener('submit', function () {
+      btn.disabled = true; btn.textContent = 'Subiendo ' + inp.files.length + ' foto(s)…';
+    });
+    // Que al volver de subir/ordenar quede en la sección de fotos.
+    if (location.hash === '#fotos') { var p = document.getElementById('fotos'); if (p) p.scrollIntoView(); }
+    // Arrastrar para ordenar (compu).
+    var g = document.getElementById('foto-gallery'), drag = null;
+    if (!g) return;
+    g.addEventListener('dragstart', function (e) { drag = e.target.closest('.foto-item'); if (drag) e.dataTransfer.effectAllowed = 'move'; });
+    g.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      var t = e.target.closest('.foto-item');
+      if (!drag || !t || t === drag) return;
+      var r = t.getBoundingClientRect();
+      g.insertBefore(drag, (e.clientX - r.left) > r.width / 2 ? t.nextSibling : t);
+    });
+    g.addEventListener('dragend', function () {
+      if (!drag) return; drag = null;
+      var ids = Array.prototype.map.call(g.querySelectorAll('.foto-item'), function (x) { return x.dataset.id; }).join(',');
+      var fd = new FormData(); fd.append('ids', ids);
+      fetch(g.dataset.ordenUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function () { location.reload(); });
+    });
+  })();
+  </script>
 </div>
 {% endif %}
 {% endblock %}
