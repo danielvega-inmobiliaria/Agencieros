@@ -3,7 +3,7 @@ import re
 import uuid
 from datetime import date
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, abort, session, g
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, abort, session, g, jsonify
 from urllib.parse import quote_plus
 
 from utils.permisos import es_vendedor, nombres_usuarios
@@ -1455,6 +1455,15 @@ def promotores(vehiculo_id):
         flash("La Red de Promotores no está habilitada para esta agencia.", "error")
         return redirect(destino)
     nombre = " ".join(str(x) for x in [vehiculo["marca"], vehiculo["modelo"]] if x)
+    if vehiculo["red_promotores"] and request.form.get("accion") == "cuenta":  # ajustar la comisión de una unidad ya compartida
+        try:
+            comision = _comision_red(request.form.get("comision_venta"))
+        except ValueError:
+            flash("Revisá la comisión del promotor: tiene que ser un monto válido.", "error")
+            return redirect(destino)
+        ok, r = rp.enviar(dict(_payload_red(vehiculo), comision_venta=comision))
+        flash(f"Cuenta de {nombre} actualizada en la Red de Promotores." if ok else r, "success" if ok else "error")
+        return redirect(destino)
     if vehiculo["red_promotores"]:
         ok, r = rp.enviar({"ref_externa": str(vehiculo_id), "activo": False})
         if ok:
@@ -1467,6 +1476,12 @@ def promotores(vehiculo_id):
         flash("Solo se pueden compartir con promotores unidades disponibles.", "error")
         return redirect(destino)
     payload = _payload_red(vehiculo)
+    try:  # comisión elegida en el diálogo (vacía = regla general del comercio en la Red)
+        if "comision_venta" in request.form:
+            payload["comision_venta"] = _comision_red(request.form.get("comision_venta"))
+    except ValueError:
+        flash("Revisá la comisión del promotor: tiene que ser un monto válido.", "error")
+        return redirect(destino)
     fotos = payload["fotos"]
     ok, r = rp.enviar(payload)
     if ok:
@@ -1476,6 +1491,40 @@ def promotores(vehiculo_id):
     else:
         flash(r, "error")
     return redirect(destino)
+
+
+def _comision_red(texto):
+    """Monto de la comisión del promotor tipeado en el diálogo ('' = None = regla general). ValueError si es inválido."""
+    t = (texto or "").strip().replace(".", "").replace("$", "").replace(" ", "")
+    if not t:
+        return None
+    n = int(t)
+    if not 0 <= n <= 1_000_000_000:
+        raise ValueError(t)
+    return n
+
+
+@bp.route("/<int:vehiculo_id>/promotores/cuenta", methods=["POST"])
+def promotores_cuenta(vehiculo_id):
+    """Cuenta «Te queda» de la unidad según la Red (JSON para el diálogo de la ficha). No guarda nada."""
+    from utils import red_promotores as rp
+    vehiculo = _vehiculo_propio(vehiculo_id)
+    if not vehiculo:
+        abort(404)
+    if not rp.habilitado(vehiculo["agencia_id"] or 1):
+        return jsonify(ok=False, error="La Red de Promotores no está habilitada para esta agencia."), 403
+    try:
+        comision = _comision_red(request.form.get("comision_venta"))
+    except ValueError:
+        return jsonify(ok=False, error="Comisión inválida."), 400
+    p = _payload_red(vehiculo)
+    pedido = {"ref_externa": p["ref_externa"], "precio": p["precio"], "costo": p["costo"]}
+    if "comision_venta" in request.form:
+        pedido["comision_venta"] = comision
+    ok, r = rp.cuenta(pedido)
+    if not ok:
+        return jsonify(ok=False, error=r), 502
+    return jsonify(r)
 
 
 def _payload_red(vehiculo):
@@ -1502,7 +1551,7 @@ def _sincronizar_red_promotores(respuesta):
     try:
         from utils import red_promotores as rp
         ids = set(g.pop("red_promotores_pendientes", None) or ())
-        if request.method == "POST" and request.blueprint == "stock" and request.endpoint != "stock.promotores":
+        if request.method == "POST" and request.blueprint == "stock" and request.endpoint not in ("stock.promotores", "stock.promotores_cuenta"):
             vid = (request.view_args or {}).get("vehiculo_id")
             if vid:
                 ids.add(int(vid))
@@ -1794,6 +1843,7 @@ def ficha(vehiculo_id):
             "red_mostrar": bool(pub) or not vendido,
             "en_red": bool(pub),
             "promotores": url_for("stock.promotores", vehiculo_id=vehiculo_id),
+            "promotores_cuenta": url_for("stock.promotores_cuenta", vehiculo_id=vehiculo_id),
             "promotores_mostrar": rp_habilitado(vehiculo["agencia_id"] or 1) and (bool(vehiculo["red_promotores"]) or vehiculo["estado"] == "disponible"),
             "en_promotores": bool(vehiculo["red_promotores"]),
             "whatsapp": "https://wa.me/?text=" + quote_plus(texto_wa),
