@@ -79,6 +79,19 @@ def _plan_web(plan_txt):
     return f"Llevalo con {_pesos(entrega)} y {cuotas} desde {_pesos(cuota)}"
 
 
+def _cuota_manual_web(entrega, cuota):
+    """Línea con la entrega y la cuota cargadas a mano en el auto (03/12/2026)."""
+    try:
+        entrega, cuota = float(entrega or 0), float(cuota or 0)
+    except (TypeError, ValueError):
+        return ""
+    if cuota <= 0:
+        return ""
+    if entrega > 0:
+        return f"Llevalo con {_pesos(entrega)} y cuotas desde {_pesos(cuota)}"
+    return f"Cuotas desde {_pesos(cuota)}"
+
+
 def _items(agencia_id, slug):
     """Autos a mostrar: disponibles y no ocultados, con solo datos públicos."""
     filas = query(
@@ -88,7 +101,7 @@ def _items(agencia_id, slug):
                   CASE WHEN COALESCE(precio_baja_fecha, '') >= date('now', '-%d day')
                             AND COALESCE(precio_anterior, 0) > COALESCE(valor_publicado, 0) AND COALESCE(valor_publicado, 0) > 0
                        THEN 1 ELSE 0 END AS es_baja,
-                  precio_anterior,
+                  precio_anterior, pub_entrega, pub_cuota_desde,
                   (SELECT p.entrega || '|' || p.cuota_final || '|' || p.periodicidad FROM planes_oferta p
                     WHERE p.vehiculo_id = vehiculos.id AND p.mostrar_en_ficha = 1
                       AND ABS(p.precio - COALESCE(vehiculos.valor_publicado, 0)) <= 0.5) AS plan_txt
@@ -114,7 +127,8 @@ def _items(agencia_id, slug):
             "baja": bool(v["es_baja"]) and not v["ocultar_precio"],
             "precio_ant_txt": _pesos(v["precio_anterior"]) if (v["es_baja"] and not v["ocultar_precio"]) else "",
             "ficha": f"{APP_URL}/stock/{v['id']}/ficha?web={slug}",
-            "plan": _plan_web(v["plan_txt"]) if not v["ocultar_precio"] else "",
+            "plan": "" if v["ocultar_precio"] else
+                    (_cuota_manual_web(v["pub_entrega"], v["pub_cuota_desde"]) or _plan_web(v["plan_txt"])),
         })
     return items
 

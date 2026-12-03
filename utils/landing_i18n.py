@@ -180,6 +180,7 @@ ES = {
     "fund_que": "AGENCIEROS es la app de gestión para agencias de autos usados: precios, toma, stock, ventas, web propia y Red de agencias.",
     "fund_ver": "Ver qué hace la app",
     "fund_btn": "Quiero ser Fundador",
+    "fund_bases": "Bases y condiciones",
     "fund_sello_zona": "Tu zona",
     "fund_alt": "Sello de Agenciero Fundador",
     # --- CTA final
@@ -341,6 +342,7 @@ EN = {
     "fund_que": "AGENCIEROS is the management app for used-car dealerships: pricing, trade-ins, stock, sales, your own website and a dealer network.",
     "fund_ver": "See what the app does",
     "fund_btn": "I want to be a Founder",
+    "fund_bases": "Terms and conditions (Spanish)",
     "fund_sello_zona": "Your area",
     "fund_alt": "Founding Dealer seal",
     "fin_a": "Try ",

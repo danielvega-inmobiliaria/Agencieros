@@ -367,7 +367,7 @@
     {% if cfg.facebook %}<a class="btn btn-line" href="{{ cfg.facebook }}" target="_blank" rel="noopener">Facebook</a>{% endif %}
   </div>
 </div></section>
-<footer>Precios sujetos a cambio sin previo aviso.<br>Esta página web fue creada con la app <a href="{{ url_canonica.rsplit('/a/', 1)[0] }}?utm_source=web_agencia&utm_medium=pie" target="_blank" rel="noopener">Agencieros</a>, un desarrollo de <a href="https://danguiapps.com.ar/?utm_source=agencieros&utm_medium=pie" target="_blank" rel="noopener">DanguiApps</a>.</footer>
+<footer>Precios sujetos a cambio sin previo aviso.{% if items|selectattr('plan')|list %} Cuotas sujetas a aprobación crediticia.{% endif %}<br>Esta página web fue creada con la app <a href="{{ url_canonica.rsplit('/a/', 1)[0] }}?utm_source=web_agencia&utm_medium=pie" target="_blank" rel="noopener">Agencieros</a>, un desarrollo de <a href="https://danguiapps.com.ar/?utm_source=agencieros&utm_medium=pie" target="_blank" rel="noopener">DanguiApps</a>.</footer>
 <button type="button" class="arriba" id="arriba" aria-label="Volver al inicio">{% if cfg.logo_url %}<img src="{{ cfg.logo_url }}" alt="">{% endif %}<span>↑ Inicio</span></button>
 {% if wa_general %}<a class="btn btn-wa flot" href="{{ wa_general }}" target="_blank" rel="noopener" onclick="try{navigator.sendBeacon('/a/{{ slug }}/clic')}catch(e){}"><svg class="ico-wa" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>WhatsApp</a>{% endif %}
 

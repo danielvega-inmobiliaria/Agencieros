@@ -269,6 +269,7 @@ def nuevo():
                 _sucursal_del_form(f) or sucursal_para_alta(),
             ),
         )
+        _guardar_cuota_publicada(vehiculo_id, f)
 
         if es_primer_vehiculo:
             # Evento personalizado de activacion (mas relevante para Meta
@@ -639,6 +640,7 @@ def editar(vehiculo_id):
                 vehiculo_id,
             ),
         )
+        _guardar_cuota_publicada(vehiculo_id, f)
         # Baja de precio (para "Bajaron de precio" en la web de la agencia):
         # se guarda el precio anterior y la fecha; si el precio vuelve a subir, se borra.
         precio_nuevo, precio_viejo = float(f.get("valor_publicado") or 0), float(vehiculo["valor_publicado"] or 0)
@@ -1394,6 +1396,22 @@ def _datos_ficha(vehiculo):
         "agencia": agencia,
         "plan_oferta": _plan_oferta(vehiculo),
     }
+
+
+def _guardar_cuota_publicada(vehiculo_id, f):
+    """Entrega y «cuota mensual desde» para publicar (03/12/2026). Vacío = no
+    se publica (queda el plan de Financiación → Planes, si hay)."""
+    if "pub_cuota_desde" not in f:
+        return
+
+    def _n(k):
+        try:
+            x = float(str(f.get(k) or "").strip().replace(",", "."))
+            return round(x) if x > 0 else None
+        except ValueError:
+            return None
+    execute("UPDATE vehiculos SET pub_entrega = ?, pub_cuota_desde = ? WHERE id = ?",
+            (_n("pub_entrega"), _n("pub_cuota_desde"), vehiculo_id))
 
 
 def _redes_ordenadas(agencia):

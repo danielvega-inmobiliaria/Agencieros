@@ -52,6 +52,17 @@ def _loguear(agencia, usuario=None):
         execute("UPDATE agencia_usuarios SET ultimo_ingreso = datetime('now') WHERE id = ?", (usuario["id"],))
 
 
+def _evento_registro(agencia):
+    """Deja CompleteRegistration pendiente para la próxima página (lo muestra
+    base.html vía _inject_fb_eventos) y marca la agencia para no repetirlo.
+    Va después de _loguear, que limpia la sesión."""
+    pend = session.get("fb_eventos_pendientes", [])
+    if "CompleteRegistration" not in pend:
+        session["fb_eventos_pendientes"] = pend + ["CompleteRegistration"]
+    execute("UPDATE agencias SET fb_registro_enviado = 1 WHERE id = ?", (agencia["id"],))
+    print(f"[pixel] CompleteRegistration agencia={agencia['id']}", flush=True)
+
+
 def _loguear_superadmin(admin):
     # Admin de la plataforma (28/09/2026): sesión sin agencia_id, así no
     # puede ver ni cargar datos de negocio de ninguna agencia.
@@ -196,6 +207,11 @@ def login():
         if agencia["origen"] == "invitacion" and _codigo_demo_valido(agencia["origen_codigo"]):
             return _entrar_demo(agencia["origen_codigo"], agencia["id"])
         _loguear(agencia, usuario)
+        # Meta Pixel (27/11/2026): agencias validadas a mano desde el Panel
+        # (o que por algún motivo no pasaron por /verificar) disparan
+        # CompleteRegistration en su primer ingreso. Solo el dueño, una vez.
+        if not agencia["fb_registro_enviado"] and (not usuario or usuario["rol"] != "vendedor"):
+            _evento_registro(agencia)
         return redirect(url_for("precios.index"))
     return render_template("auth/login.html")
 
@@ -421,7 +437,7 @@ def verificar():
             # bandera en sesion la consume el context processor
             # _inject_fb_eventos de app.py y se muestra una sola vez en la
             # primera pagina que carga despues (precios.index).
-            session["fb_eventos_pendientes"] = ["CompleteRegistration"]
+            _evento_registro(agencia)
             flash("Cuenta verificada -- ¡bienvenido a AGENCIEROS!", "success")
             return redirect(url_for("precios.index"))
         flash("Código incorrecto o vencido.", "error")

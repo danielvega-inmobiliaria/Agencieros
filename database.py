@@ -592,6 +592,12 @@ def _migrar_web_agencia(conn):
     conn.execute("UPDATE web_consultas SET origen = 'form' WHERE origen IS NULL AND tipo = 'compramos'")
     if "web_ocultar_precio" not in vcols:
         conn.execute("ALTER TABLE vehiculos ADD COLUMN web_ocultar_precio INTEGER NOT NULL DEFAULT 0")
+    # 03/12/2026: entrega y cuota "desde" cargadas a mano en el auto, para
+    # publicar financiaciones de terceros (Prendo, De Creditos...) sin decir
+    # los meses. Si están, mandan sobre el plan de Financiación → Planes.
+    for _col in ("pub_entrega", "pub_cuota_desde"):
+        if _col not in vcols:
+            conn.execute(f"ALTER TABLE vehiculos ADD COLUMN {_col} REAL")
     # 05/11/2026: qué vende la agencia (usados / 0km / ambos) y baja de precio
     # para los accesos rápidos "Bajaron de precio" de la web.
     if "web_vende" not in cols:
@@ -1139,6 +1145,21 @@ def _migrar_fundador_reglas(conn):
         created_at TEXT DEFAULT (datetime('now'))
     )""")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_creditos_meses ON creditos_meses (agencia_id, motivo, origen_agencia_id)")
+
+
+def _migrar_fb_registro(conn):
+    """Meta Pixel (27/11/2026): marca por agencia si ya se disparó
+    CompleteRegistration. Desde el 19/11 (commit 36894f9) hay agencias con el
+    mail validado a mano desde el Panel que nunca pasan por /auth/verificar,
+    así que el evento no salía (Meta: última recepción ~20/11). Ahora se
+    dispara en el primer login de una agencia validada que no lo tenga.
+    Al crear la columna, las agencias anteriores al 21/11/2026 00:00 ART se
+    marcan como enviadas para no duplicar el evento de las que validaron con
+    el código."""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(agencias)")]
+    if "fb_registro_enviado" not in cols:
+        conn.execute("ALTER TABLE agencias ADD COLUMN fb_registro_enviado INTEGER DEFAULT 0")
+        conn.execute("UPDATE agencias SET fb_registro_enviado = 1 WHERE created_at < '2026-11-21 03:00:00'")
 
 
 def _migrar_referidos(conn):
@@ -1876,6 +1897,7 @@ def init_db():
     _migrar_agencias_ultima_actividad(conn)
     _migrar_agencias_contacto_referencia(conn)
     _migrar_referidos(conn)
+    _migrar_fb_registro(conn)
     _migrar_financiaciones_permuta(conn)
     _migrar_multi_tenant_columnas(conn)
     _migrar_senas_resolucion(conn)

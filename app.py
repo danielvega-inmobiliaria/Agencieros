@@ -120,7 +120,7 @@ def create_app():
         # estáticos; el resto se manda a la app (mismo path y query).
         if not _es_host_landing():
             return None
-        if request.endpoint in {"index", "inicio", "robots_txt", "static", "web_agencia.pagina", "web_agencia.icono", "web_agencia.manifiesto", "web_agencia.compramos", "web_agencia.clic_auto", "web_agencia.clic_web", "uploads_estaticas"}:
+        if request.endpoint in {"index", "inicio", "fundador_bases", "robots_txt", "static", "web_agencia.pagina", "web_agencia.icono", "web_agencia.manifiesto", "web_agencia.compramos", "web_agencia.clic_auto", "web_agencia.clic_web", "uploads_estaticas"}:
             return None
         destino = APP_URL + request.full_path
         if destino.endswith("?"):
@@ -278,7 +278,7 @@ def create_app():
             # Landing pública (21/09/2026): "index" decide solo según el host
             # (landing en agencieros.net.ar, login en la app) e "inicio" es
             # la misma landing para poder verla desde la app.
-            "index", "inicio", "robots_txt", "service_worker",
+            "index", "inicio", "fundador_bases", "robots_txt", "service_worker",
         }
         if (request.endpoint and request.endpoint not in publicas
                 and "agencia_id" not in session and "superadmin_id" not in session):
@@ -408,6 +408,12 @@ def create_app():
     @app.route("/inicio")
     def inicio():
         return _render_landing()
+
+    @app.route("/fundador")
+    def fundador_bases():
+        # Bases y condiciones de la campaña «Agenciero Fundador» (aprobadas
+        # 27/11/2026). Se enlazan desde la sección #fundador de la landing.
+        return render_template("fundador_bases.html", landing_url=LANDING_URL, app_url=APP_URL if _es_host_landing() else "")
 
     @app.route("/sw.js")
     def service_worker():

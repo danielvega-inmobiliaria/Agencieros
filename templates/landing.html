@@ -438,7 +438,7 @@
           <h2 class="sec-title">{{ t.fund_title }}</h2>
           <p class="sec-lead">{{ t.fund_lead }}</p>
           <ul class="ticks">{% for x in t.fund_ticks %}<li>{{ x }}</li>{% endfor %}</ul>
-          <p class="sec-lead" style="margin:18px 0 22px; font-size:.84rem;">{{ t.fund_nota }}</p>
+          <p class="sec-lead" style="margin:18px 0 22px; font-size:.84rem;">{{ t.fund_nota }} <a href="/fundador" style="text-decoration:underline;">{{ t.fund_bases }}</a></p>
           <a class="btn btn-gold" href="{{ app_url }}{{ url_for('auth.registro') }}" onclick="if(window.fbq){fbq('track','Lead');}">{{ t.fund_btn }}</a>
         </div>
         <div class="split-media" style="display:flex; justify-content:center;">{{ sello(t.fund_sello_zona, 0, 230) }}</div>
