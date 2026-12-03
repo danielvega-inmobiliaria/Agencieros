@@ -64,6 +64,21 @@ def _pesos(n):
     return "$" + "{:,.0f}".format(n or 0).replace(",", ".")
 
 
+def _plan_web(plan_txt):
+    """Línea de financiación de la tarjeta (03/12/2026): sale del plan que la
+    agencia arma en Financiación → Planes (entrega + cuota). Solo si el plan
+    está marcado «mostrar en la ficha» y su precio coincide con el publicado."""
+    try:
+        entrega, cuota, period = (plan_txt or "").split("|")
+        entrega, cuota = float(entrega), float(cuota)
+    except ValueError:
+        return ""
+    if entrega <= 0 or cuota <= 0:
+        return ""
+    cuotas = "cuotas semanales" if period == "semanal" else "cuotas"
+    return f"Llevalo con {_pesos(entrega)} y {cuotas} desde {_pesos(cuota)}"
+
+
 def _items(agencia_id, slug):
     """Autos a mostrar: disponibles y no ocultados, con solo datos públicos."""
     filas = query(
@@ -73,7 +88,10 @@ def _items(agencia_id, slug):
                   CASE WHEN COALESCE(precio_baja_fecha, '') >= date('now', '-%d day')
                             AND COALESCE(precio_anterior, 0) > COALESCE(valor_publicado, 0) AND COALESCE(valor_publicado, 0) > 0
                        THEN 1 ELSE 0 END AS es_baja,
-                  precio_anterior
+                  precio_anterior,
+                  (SELECT p.entrega || '|' || p.cuota_final || '|' || p.periodicidad FROM planes_oferta p
+                    WHERE p.vehiculo_id = vehiculos.id AND p.mostrar_en_ficha = 1
+                      AND ABS(p.precio - COALESCE(vehiculos.valor_publicado, 0)) <= 0.5) AS plan_txt
            FROM vehiculos
            WHERE agencia_id = ? AND estado = 'disponible' AND COALESCE(web_visible, 1) = 1
            ORDER BY id DESC""" % (DIAS_NUEVO, DIAS_BAJA), (agencia_id,))
@@ -96,6 +114,7 @@ def _items(agencia_id, slug):
             "baja": bool(v["es_baja"]) and not v["ocultar_precio"],
             "precio_ant_txt": _pesos(v["precio_anterior"]) if (v["es_baja"] and not v["ocultar_precio"]) else "",
             "ficha": f"{APP_URL}/stock/{v['id']}/ficha?web={slug}",
+            "plan": _plan_web(v["plan_txt"]) if not v["ocultar_precio"] else "",
         })
     return items
 
